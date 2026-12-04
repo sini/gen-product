@@ -67,8 +67,6 @@ in
     expr = lib.attrNames genProduct;
     expected = [
       "cartesian"
-      "cell"
-      "cells"
       "containmentChain"
       "coordsOf"
       "fiber"

@@ -66,7 +66,6 @@ transcribed — which is why the `follows` rule is declared exactly once in this
 | `nodeAt`          | `coords -> <pgraph> -> cellId` (validating: unknown-dim / missing-dim / not-a-node / not-a-member) |
 | `coordsOf`        | `cellId -> <pgraph> -> coords`                                                                     |
 | `nodeCoordinates` | `<pgraph> -> [coords]` — lattice enumeration, pinned row-major                                     |
-| `cell` / `cells`  | tombstones: each throws by name and names `nodeAt` / `nodeCoordinates` (grammar R8)                |
 
 **Sub-structures** — `lib/default.nix`, over `lib/view.nix`
 
@@ -259,7 +258,7 @@ nix eval --json .#lib --apply 'l: { top = builtins.attrNames l; show = builtins.
 Current output (verbatim):
 
 ```json
-{"linearizations":["byRank"],"show":["cell","subset"],"top":["cartesian","cell","cells","containmentChain","coordsOf","fiber","latticeGraph","lexicographic","linearizations","linearizeByDimOrder","nodeAt","nodeCoordinates","productN","projectTo","quotient","restrict","show","slice","strong","tensor"]}
+{"linearizations":["byRank"],"show":["node","subset"],"top":["cartesian","containmentChain","coordsOf","fiber","latticeGraph","lexicographic","linearizations","linearizeByDimOrder","nodeAt","nodeCoordinates","productN","projectTo","quotient","restrict","show","slice","strong","tensor"]}
 ```
 
 **Checks.** Test-runner invocation (from the repo root; CI runs the same command with
