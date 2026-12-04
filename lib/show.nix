@@ -30,10 +30,6 @@ in
   inherit renderEntry;
   show = {
     node = showNode;
-    # ── THE RETIRED NAME ──
-    # A tombstone rather than a silent alias, as `cell` in ./default.nix: refused by name, and the
-    # refusal names its replacement. No message interpolates anything.
-    cell = throw "gen-product: `show.cell` is renamed `show.node`. A product's cell is the node a graph query takes, so the display helper takes the node's word (grammar R8); the arguments and the behaviour are unchanged.";
     subset = showSubset;
   };
 }

@@ -53,13 +53,6 @@ let
   coordsOf = cellId: pg: pg.product.coordsOf cellId;
   nodeCoordinates = pg: pg.__cells;
 
-  # ── THE RETIRED NAMES ──
-  # Tombstones rather than silent aliases, as gen-schema's `ref`: each is refused by name and the
-  # refusal names its replacement. Published values, not lambdas, so reaching a name refuses as well
-  # as applying it; no message interpolates anything.
-  cell = throw "gen-product: `cell` is renamed `nodeAt`. A product's cell is the node a graph query takes, so the door takes the node's word (grammar R8); the arguments and the behaviour are unchanged.";
-  cells = throw "gen-product: `cells` is renamed `nodeCoordinates`. A product's cell is the node a graph query takes, so the door takes the node's word (grammar R8); the argument and the behaviour are unchanged.";
-
   slice = partialCoords: pg: sliceView pg partialCoords;
   fiber =
     dim: entry: pg:
@@ -109,10 +102,8 @@ product
 // {
   inherit
     nodeAt
-    cell
     coordsOf
     nodeCoordinates
-    cells
     slice
     fiber
     projectTo

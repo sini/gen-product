@@ -1,7 +1,6 @@
 # The grammar's L1 rows here (den-hoag-7gp66 O3, R8): a product's cell is its node, so `cell` is
-# `nodeAt` and `cells` is `nodeCoordinates`. The old names refuse catchably (their messages are
-# pinned by the generated `root-surface-retired.*` cells), and each successor serves: it agrees with
-# the node set on one coordinate and differs on another.
+# `nodeAt` and `cells` is `nodeCoordinates`. The old names are no published names (den-hoag-ufv7b),
+# and each successor serves: it agrees with the node set on one coordinate and differs on another.
 {
   lib,
   genProduct,
@@ -16,7 +15,6 @@ let
     (registryFactor "host" hosts)
     (registryFactor "user" users)
   ];
-  refuses = v: !(builtins.tryEval (builtins.typeOf v)).success;
   a = {
     host = hosts.H_axon01;
     user = users.U_sini;
@@ -26,13 +24,17 @@ let
   };
 in
 {
-  flake.tests.grammar-renames.test-old-names-refuse = {
-    expr = map refuses [
-      gp.cell
-      gp.cells
+  flake.tests.grammar-renames.test-old-names-are-no-names = {
+    expr = [
+      (gp ? cell)
+      (gp ? cells)
+      (gp.show ? cell)
+      (gp.show ? node)
     ];
     expected = [
-      true
+      false
+      false
+      false
       true
     ];
   };
