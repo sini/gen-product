@@ -60,7 +60,7 @@ let
   # never one is a malformed factor, refused by name OUTSIDE the `tryEval` (inside it the name would
   # be swallowed into a misattributed not-a-node). The shape is gen-graph's `nodeKey`
   # (`lib/key.nix`): set, list, function and null are refused, every scalar is kept (which scalars
-  # are node ids is den-hoag-3w9e7's ruling, not this door's). Reused by every caller of `notANode`.
+  # are node ids is a separate ruling, not this door's). Reused by every caller of `notANode`.
   notANode =
     f: entry:
     let
@@ -232,7 +232,7 @@ let
         product
         ;
       # This view's members in free coordinates, in `nodes` order; read by `cells`. Kept under its
-      # `__` name (R12, stated contract; AGENTS.md `<pgraph>`) until den-hoag-7gp66 names it: R8
+      # `__` name (R12, stated contract; AGENTS.md `<pgraph>`) until the grammar names it: R8
       # retires "cell" for a node, and its table's replacement, `nodes`, is already this record's.
       __cells = cellsList;
     };

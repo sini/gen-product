@@ -29,24 +29,24 @@ let
   # (it carries edges/parent/nodes/nodeData). The discriminator is total on both shapes.
   isFactorSpec = spec: spec ? graph;
 
-  # Callable is what Nix can apply: gen-prelude `isApplicable`, the fuelled `__functor` walk
-  # (den-hoag-b6nyh), and a refusal names the value's kind as gen-prelude renders it.
+  # Callable is what Nix can apply: gen-prelude `isApplicable`, the fuelled `__functor` walk;
+  # and a refusal names the value's kind as gen-prelude renders it.
   callable = prelude.isApplicable;
 
-  # THE FACTOR-SPEC DOORS (den-hoag-i25f; ADR-0025 item 1). A codec failure gen-product can decide
+  # THE FACTOR-SPEC DOORS (ADR-0025 item 1). A codec failure gen-product can decide
   # is refused by name; one it cannot is the caller's contract (README, "Factor-spec contract").
   #  - The default `key` is gen-product's own, so its partiality is a `throw`, which `notANode`'s
   #    `tryEval` observes: `cell` then refuses `not-a-node`. Anywhere else it surfaces as itself.
   #  - `key` / `entryOf` must be callable, and `entryOf` must not have a set pattern: it takes a
   #    node id, a scalar (gen-graph's `nodeKey` refuses sets), and a set pattern accepts only a set.
   #    The pattern is read where the node id meets it, by gen-prelude's `applicablePatternOf`
-  #    (den-hoag-b6nyh), asked only after `callable` holds, since outside that domain the read
+  #    and asked only after `callable` holds, since outside that domain the read
   #    aborts; so `{ ... }:`, `{ }:` and a functor (nested or not) whose reached function
   #    destructures are refused as `{ a }:` is. The guard reads only
   #    `kind`, which the reader decides from the applied lambda, so a functor's `__functionArgs` is
   #    not read here; a rendering the reader cannot parse meets `gen-prelude.patternOf:`'s own
   #    named refusal. The reader holds gen's one
-  #    `builtins.toXML` parse (den-hoag-a48xt arm (a)); this library calls `toXML` nowhere.
+  #    `builtins.toXML` parse; this library calls `toXML` nowhere.
   # These two are thunks inside the normalized factor; `checkFactors` forces them at construction,
   # outside `notANode`'s `tryEval`, which would otherwise swallow the name.
   normalizeFactor =

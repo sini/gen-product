@@ -1,4 +1,4 @@
-# factor-doors (den-hoag-i25f): the boolean, gate-safe half of the factor-spec doors. The refusals
+# factor-doors: the boolean, gate-safe half of the factor-spec doors. The refusals
 # themselves are pinned BY MESSAGE on `../tests-error.nix` (`factor-doors`), because a success-only
 # table cannot tell a named refusal from a misattributed one.
 #
@@ -8,7 +8,7 @@
 # - Scalar node ids that are not strings keep addressing: the result door refuses only what
 #   gen-graph's `nodeKey` refuses (set, list, function, null), so an INTEGER id works, on a factor
 #   spec and on a bare accessor-graph. This does not settle which scalars are node ids
-#   (den-hoag-3w9e7); it pins that this door is no narrower than gen-graph's.
+#   (a separate ruling); it pins that this door is no narrower than gen-graph's.
 {
   lib,
   genProduct,
@@ -123,7 +123,7 @@ in
         "[1,\"U_vic\"]"
       ];
     };
-    # slice/fiber (den-hoag-qfcs3): a fixed coordinate passes the same not-a-node door as `cell`,
+    # slice/fiber: a fixed coordinate passes the same not-a-node door as `cell`,
     # so a non-node is a CATCHABLE refusal (named on `../tests-error.nix`, `slice-doors`), never an
     # empty fiber at rc 0. Controls: a real node's fiber and slice, and an integer-id fiber.
     test-fiber-non-node-is-catchable = {
@@ -160,7 +160,7 @@ in
         "[\"U_vic\"]"
       ];
     };
-    # `entryOf`'s guard reads only the pattern's `kind` (den-hoag-590wt): a functor whose
+    # `entryOf`'s guard reads only the pattern's `kind`: a functor whose
     # `__functionArgs` is not an attrset of booleans is decided by the lambda it applies, and a
     # positional `entryOf` with a 1100-character name is read. Both address the node.
     test-entryof-functor-with-malformed-functionArgs-addresses-a-node = {

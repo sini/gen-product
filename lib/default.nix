@@ -47,7 +47,7 @@ let
   # `coordsOf cellId pg`, `slice partialCoords pg`, `fiber dim entry pg`, `projectTo dim pg`,
   # `restrict membership pg`.
   # A product's cell is its node (TERMINOLOGY.md: "the id gen-graph queries take"), so the
-  # addressing doors take the node's word (grammar R8, den-hoag-7gp66 O3). Bare `node`/`nodes` is
+  # addressing doors take the node's word (grammar R8). Bare `node`/`nodes` is
   # not free: `pg.nodes` already holds the node-id list (G24).
   nodeAt = view.cell;
   coordsOf = cellId: pg: pg.product.coordsOf cellId;

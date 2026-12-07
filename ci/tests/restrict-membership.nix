@@ -143,7 +143,7 @@ let
     ];
   } p;
 
-  # ── the membership index (den-hoag-bksu) ──
+  # ── the membership index ──
   # An index's shape: attrset-ness and its distinct-key count. A key LIST (the rescan's shape) reads
   # isAttrs = false, keys = -1.
   shapeOf = i: {

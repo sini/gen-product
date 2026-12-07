@@ -166,9 +166,9 @@ in
     expected = [ ];
   };
 
-  # gen's one `builtins.toXML` reading is gen-prelude's `patternOf` (den-hoag-a48xt arm (a)). This
+  # gen's one `builtins.toXML` reading is gen-prelude's `patternOf`. This
   # library reads `entryOf`'s pattern through it (`normalizeFactor`, lib/factor.nix) and calls
-  # `toXML` nowhere (den-hoag-gtwxg gate C4).
+  # `toXML` nowhere.
   flake.tests.purity.test-the-library-calls-no-toxml = {
     expr = builtins.length (lib.filter (src: genPrelude.hasInfix "toXML" src.code) sources);
     expected = 0;
@@ -214,7 +214,7 @@ in
   # that is genuinely present rather than genuinely absent, so the reads are shown to carry this
   # repository's source and not a constant. A count-preserving swap, one member's bytes replaced by
   # another file's, leaves the manifest cell GREEN and reds this one.
-  # `flake.nix` dropped out of this list at den-hoag-ydm94 R7: the root's `builtins.deepSeq (…
+  # `flake.nix` dropped out of this list: the root's `builtins.deepSeq (…
   # typeOf …)` forcing construction was its only live `builtins` token, and retiring that
   # construction (superseded by gen-harness's `checks.root-surface`) leaves this file's stripped
   # code with no live token of its own.

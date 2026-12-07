@@ -2,11 +2,11 @@
 #
 # `test-not-a-node-throwing-entryof` pins that the fixture's real naive `entryOf = id: entries.${id}`
 # (`ci/tests/_fixtures/graphs.nix`, binding `registryFactor`) raises an uncaught Nix EvalError on an unknown id_hash — that
-# IS the point of the cell (MEASURED den-hoag-sq3i: `tryEval` does not catch a missing-attribute
+# IS the point of the cell (MEASURED: `tryEval` does not catch a missing-attribute
 # selection). `checks.default` (gen-harness's batch asserter, `flakeModule.nix:47-56`) forces every
 # `expr` under `flake.tests` unconditionally and knows nothing of `expectedError`, so hosting this
 # cell there crashed the whole gate rather than failing one cell (MEASURED batch-gate M-1, exec-gate
-# report `den-hoag-burndown-batch1-exec-gate-v0.md`). It is therefore outside that tree by
+# report in den-ag-design). It is therefore outside that tree by
 # construction, on its own output — the pattern gen-graph's `ci/flake.nix:22-28` states and
 # gen-harness's own `ci/tests-error.nix` practises.
 #
@@ -21,7 +21,7 @@
 }:
 let
   # gen-prelude's refusal text, composed with this library's own literal door, field and accepted
-  # set (den-hoag-7jltk): every assertion kept, none of gen-prelude's wording copied. Anchored at
+  # set: every assertion kept, none of gen-prelude's wording copied. Anchored at
   # both ends, so a grown or reordered accepted set turns the cell red.
   inherit (prelude) refusals;
   exactly = msg: "^" + prelude.escapeRegex msg + "$";
@@ -33,7 +33,7 @@ let
     users
     ;
   gp = genProduct;
-  # den-hoag-b6nyh's values: not applicable, unbounded, and what Nix applies as `leaf` (nested, a
+  # Values for `isApplicable`: not applicable, unbounded, and what Nix applies as `leaf` (nested, a
   # functor-valued `__functor`, 32 steps, stacked `setFunctionArgs`).
   chain = n: leaf: if n == 0 then leaf else { __functor = _: chain (n - 1) leaf; };
   five = {
@@ -65,7 +65,7 @@ let
     uf
   ];
 
-  # ── factor-doors (den-hoag-i25f) ──
+  # ── factor-doors ──
   # The default codec (no `key`/`entryOf`) over gen-graph's total `fromRegistry` lookup.
   pDefault = gp.productN "cartesian" [
     (defaultFactor "host" hosts)
@@ -163,7 +163,7 @@ in
     # refusal (a shape defect reported as `not-a-node`), so success alone does not discriminate.
     # `expectedError.msg` is a regex: parentheses are escaped.
     flake.testsError.factor-doors = {
-      # den-hoag-b6nyh: `key` and `entryOf` are admitted by what Nix can apply (gen-prelude
+      # `key` and `entryOf` are admitted by what Nix can apply (gen-prelude
       # `isApplicable`, the fuelled `__functor` walk), and `entryOf`'s pattern is read where the node
       # id meets it (`applicablePatternOf`). Each refused value aborted on application before.
       test-key-functor-returning-a-non-function-is-refused-by-name = {
@@ -300,7 +300,7 @@ in
           msg = "gen-product: malformed-factor — dim 'host': `entryOf` takes a node id \\(a scalar\\), which a pattern formal cannot accept";
         };
       };
-      # den-hoag-gtwxg U2d: the door reads the pattern through gen-prelude's `patternOf`, so
+      # The door reads the pattern through gen-prelude's `patternOf`, so
       # `{ ... }:`, which `functionArgs` reports as `{ }`, and a functor whose `__functor`
       # destructures are refused as a named formal is. They aborted inside the caller's body before.
       test-entryof-ellipsis-pattern-formal = {
@@ -358,7 +358,7 @@ in
         };
       };
     };
-    # slice/fiber (den-hoag-qfcs3): a fixed coordinate that is not a node of its factor is refused by
+    # slice/fiber: a fixed coordinate that is not a node of its factor is refused by
     # the same named door as `cell`, naming the first offending dim in declared order.
     flake.testsError.slice-doors = {
       test-fiber-non-node-refused-by-name = {

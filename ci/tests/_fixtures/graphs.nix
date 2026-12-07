@@ -36,12 +36,12 @@ let
     };
     key = entry: entry.id_hash;
     # attrset access on an unknown id_hash raises an uncaught Nix EvalError ("attribute '<id>'
-    # missing"), NOT a catchable `throw` — `tryEval` does not catch it (MEASURED den-hoag-sq3i), so
+    # missing"), NOT a catchable `throw` — `tryEval` does not catch it (MEASURED), so
     # pointwise not-a-node detection's own `tryEval (lib/view.nix)` cannot catch it either: this
     # idiom currently BYPASSES not-a-node detection rather than satisfying its precondition. Pinned
     # live at ci/tests-error.nix:test-not-a-node-throwing-entryof. It stays uncatchable: an abort
     # inside a caller's function body is outside what gen-product can observe, so the factor-spec
-    # contract is return-or-throw (README, "Factor-spec contract"; den-hoag-i25f).
+    # contract is return-or-throw (README, "Factor-spec contract").
     entryOf = id: entries.${id};
   };
 

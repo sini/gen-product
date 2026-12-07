@@ -1,5 +1,5 @@
-# The grammar's L1 rows here (den-hoag-7gp66 O3, R8): a product's cell is its node, so `cell` is
-# `nodeAt` and `cells` is `nodeCoordinates`. The old names are no published names (den-hoag-ufv7b),
+# The grammar's L1 rows here (R8): a product's cell is its node, so `cell` is
+# `nodeAt` and `cells` is `nodeCoordinates`. The old names are no published names,
 # and each successor serves: it agrees with the node set on one coordinate and differs on another.
 {
   lib,

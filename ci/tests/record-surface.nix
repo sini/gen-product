@@ -1,4 +1,4 @@
-# record-surface (den-hoag-4kh.53.53, R12): the published pgraph carries no undeclared `__` key on any
+# record-surface (R12): the published pgraph carries no undeclared `__` key on any
 # constructor — `__cells` is the one, with its contract in AGENTS.md `<pgraph>` — and gen-product's
 # own operations read the declared `product` field, so the state a slice or a restriction is built
 # from is a stated field (`def`, `enumeration`).

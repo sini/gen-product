@@ -2,7 +2,7 @@
 # `key`); no public function accepts a "kind:name" string. Every §4.6 addressing error is a
 # definition-time throw. not-a-node detection fixtures: an explicit-throw `entryOf` control,
 # round-trip-mismatching `entryOf`, and the VACUOUS identity-codec path (a non-node passes `cell`,
-# pinned as documented behaviour). The fixture's naive `entryOf` (uncaught EvalError, den-hoag-sq3i)
+# pinned as documented behaviour). The fixture's naive `entryOf` (uncaught EvalError)
 # is pinned separately, on `../tests-error.nix`: its `expr` aborts, and `checks.default` forces every
 # `expr` under this file's `flake.tests` unconditionally, so an aborting cell cannot live here.
 # Entries-in / entries-out audit of the public surface.
