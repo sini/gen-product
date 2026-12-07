@@ -132,7 +132,7 @@ binding `cell`), not state on the record.
 - `__cells` — writer `mkView`, reader `nodeCoordinates` (`lib/default.nix`): this view's members in free
   coordinates, in `nodes` order, materialized so `nodeCoordinates` never decodes a node (ADR-0012 clause 2).
   It keeps its `__` name under R12's stated-contract arm because R8 retires "cell" for a node and its
-  replacement, `nodes`, already names this record's cellId list; the name is den-hoag-7gp66's.
+  replacement, `nodes`, already names this record's cellId list.
 
 ### Contract seam consumed by gen-select
 
