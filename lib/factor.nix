@@ -14,7 +14,7 @@
 # (`key = id: id`, `entryOf = id: id`). This identity codec cannot distinguish non-nodes pointwise,
 # so not-a-node detection is vacuous on this path — den never uses it (identity law); it exists for
 # generic-graph callers.
-{ prelude }:
+{ prelude, show }:
 let
   inherit (prelude)
     imap0
@@ -23,7 +23,8 @@ let
     head
     tail
     ;
-  inherit (builtins) toString;
+  inherit (builtins) toString tryEval;
+  inherit (show) renderEntry;
 
   # A value is a factor spec iff it carries a `graph` field; a bare accessor-graph never does
   # (it carries edges/parent/nodes/nodeData). The discriminator is total on both shapes.
@@ -89,6 +90,48 @@ let
         entryOf = id: id;
       };
 
+  # A coordinate resolved through its factor: `{ entry; }`, the factor's own record for the node, or
+  # `null` when the coordinate is not a node. Pointwise (reconciled with Kahn 1974
+  # demand-driven laziness): not-a-node iff `key entry` throws, `entryOf (key entry)` throws, or the
+  # round-trip `key (entryOf (key entry))` mismatches. Never scans a factor's `nodes` list. Vacuous on
+  # the identity codec (round-trip always holds), where non-nodes surface downstream instead.
+  #
+  # The RESULT DOOR: a `key` that returns is a claim that its value is a node id, so a value that is
+  # never one is a malformed factor, refused by name OUTSIDE the `tryEval` (inside it the name would
+  # be swallowed into a misattributed not-a-node). The shape is gen-graph's `nodeKey`
+  # (`lib/key.nix`): set, list, function and null are refused, every scalar is kept (which scalars
+  # are node ids is a separate ruling, not this door's).
+  resolveNode =
+    f: entry:
+    let
+      k = tryEval (f.key entry);
+      v = k.value;
+    in
+    if !k.success then
+      null
+    else if builtins.isAttrs v || builtins.isList v || builtins.isFunction v || v == null then
+      throw "gen-product: malformed-factor — dim '${f.dim}': `key` returned a ${builtins.typeOf v}, not a node id (a scalar)"
+    else
+      let
+        e = tryEval (f.entryOf v);
+        rt = tryEval (f.key e.value);
+      in
+      if e.success && rt.success && rt.value == v then { entry = e.value; } else null;
+
+  notANode = f: entry: resolveNode f entry == null;
+
+  # The factor's own record for a coordinate already known to be a node.
+  canonicalEntry = f: entry: f.entryOf (f.key entry);
+
+  # The ONE not-a-node refusal, shared by addressing, slicing and membership rows: `d` is the first
+  # dim, in declared order, whose coordinate in `coords` `notANode` rejects; `where` is "" or a suffix
+  # locating the record.
+  refuseNotANode =
+    where: def: d: coords:
+    throw "gen-product: not-a-node in dim '${d}' — ${
+      renderEntry def.factorsByDim.${d} coords.${d}
+    }${where}";
+
   normalizeFactors = factors: imap0 normalizeFactor factors;
 
   # Force each normalized factor's `key` and `entryOf` to WHNF (the shape doors above) and return
@@ -119,6 +162,10 @@ in
     normalizeFactor
     normalizeFactors
     checkFactors
+    resolveNode
+    notANode
+    canonicalEntry
+    refuseNotANode
     firstDuplicate
     ;
 }

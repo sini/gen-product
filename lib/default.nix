@@ -9,13 +9,14 @@
 # non-goals).
 { prelude }:
 let
-  factor = import ./factor.nix { inherit prelude; };
+  factor = import ./factor.nix { inherit prelude show; };
   adjacency = import ./adjacency.nix { inherit prelude; };
-  membership = import ./membership.nix { inherit prelude; };
+  membership = import ./membership.nix { inherit prelude factor; };
   view = import ./view.nix {
     inherit
       prelude
       adjacency
+      factor
       membership
       show
       ;

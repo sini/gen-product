@@ -139,6 +139,12 @@ let
       ];
     } p
   );
+  userPairs = pairs: [
+    {
+      dims = [ "user" ];
+      inherit pairs;
+    }
+  ];
   malformedCell = gp.nodeAt good (
     gp.restrict {
       cells = [
@@ -393,6 +399,73 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "gen-product: malformed-membership — cells\\[1\\] lacks dim 'user' \\(has: host\\)";
+        };
+      };
+      test-cell-extra-column = {
+        expr = gp.nodeCoordinates (gp.restrict { cells = [ (good // { role = "admin"; }) ]; } p);
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-product: malformed-membership — cells[0] carries 'role', which is not one of its dims (host, user)";
+        };
+      };
+      test-pair-extra-column-is-another-dim = {
+        expr = gp.nodeCoordinates (gp.restrict { relations = userPairs [ good ]; } p);
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-product: malformed-membership — relations[0] (dims user) pair 0 carries 'host', which is not one of its dims (user)";
+        };
+      };
+      test-row-not-an-attrset = {
+        expr = gp.nodeCoordinates (
+          gp.restrict {
+            relations = [
+              {
+                dims = [ ];
+                pairs = [ 5 ];
+              }
+            ];
+          } p
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-product: malformed-membership — relations[0] (dims ) pair 0 is a int, not an attrset of coordinates";
+        };
+      };
+      test-cell-not-a-node = {
+        expr = gp.nodeCoordinates (
+          gp.restrict {
+            cells = [
+              goodCoords
+              ghostHost
+            ];
+          } pDefault
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-product: not-a-node in dim 'host' — ghost (cells[1])";
+        };
+      };
+      test-pair-not-a-node = {
+        expr = gp.nodeCoordinates (
+          gp.restrict { relations = userPairs [ { user = ghostHost.host; } ]; } pDefault
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-product: not-a-node in dim 'user' — ghost (relations[0] (dims user) pair 0)";
+        };
+      };
+      test-point-test-not-a-node = {
+        expr = gp.nodeAt goodCoords (
+          gp.restrict {
+            cells = [
+              goodCoords
+              ghostHost
+            ];
+          } pDefault
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-product: not-a-node in dim 'host' — ghost (cells[1])";
         };
       };
     };

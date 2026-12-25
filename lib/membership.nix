@@ -8,11 +8,13 @@
 #   2. for every relation r, the projection of c onto r.dims occurs in r.pairs (natural join —
 #      relations conjoin, pairs within a relation are alternatives);
 #   3. predicate (coords of c) is true.
+# The factors own the coordinates: a listed cell or pair names nodes, and what the clauses read and
+# enumeration returns are the factors' entries for them, never the listed records' other fields.
 #
 # Enumeration follows a normative order of preference (strategies 1/2/3) so that a well-specified
 # sparse fleet never materializes the full product; the adjacency path uses only the point test
 # `isMember`, so `edges` of a predicate-restricted product never enumerates.
-{ prelude }:
+{ prelude, factor }:
 let
   inherit (prelude)
     map
@@ -32,7 +34,13 @@ let
     concatStringsSep
     head
     ;
-  inherit (builtins) toJSON fromJSON;
+  inherit (builtins)
+    toJSON
+    fromJSON
+    mapAttrs
+    removeAttrs
+    ;
+  inherit (factor) resolveNode refuseNotANode;
 
   # A `def` here is { kind; dims; factorsByDim; factorsList; }.
   keyTuple =
@@ -44,6 +52,7 @@ let
   # A membership index is an attrset keyed by the cellId codec, so a probe is one attribute lookup
   # instead of a scan of a key list re-derived per probe. The value is `true` — presence is the whole
   # datum. `null` when there is no cells clause, so the `== null` short-circuit guards the lookup.
+  # The row is forced beside its key: a row of no dims has a key that reads nothing of it.
   indexOfCells =
     def: cs:
     if cs == null then
@@ -51,7 +60,7 @@ let
     else
       listToAttrs (
         map (c: {
-          name = fullCellId def c;
+          name = builtins.seq c (fullCellId def c);
           value = true;
         }) cs
       );
@@ -60,26 +69,41 @@ let
     def: relation:
     listToAttrs (
       map (p: {
-        name = toJSON (keyTuple def relation.dims p);
+        name = builtins.seq p (toJSON (keyTuple def relation.dims p));
         value = true;
       }) relation.pairs
     );
 
-  # The malformed-membership door (ADR-0025 item 1). A pair or cell lacking a dim its key reads would
-  # otherwise abort as a bare `attribute '<d>' missing`, which `tryEval` cannot catch. Every reader of
-  # a record's elements — both index thunks, the join, strategy 1 — reads the normalized lists, so the
-  # check sits on their ELEMENTS: it fires when an element is forced and not before, so a restriction
-  # whose pairs or cells are never probed still constructs.
-  requireDims =
-    where: dims: x:
+  # The membership-row door (ADR-0025 item 1). A cell or pair names one node per dim of its record, so
+  # it is refused by name when it is not an attrset, lacks a dim, carries a column that is not one of
+  # its dims, or names a coordinate that is not a node of its factor. An extra column is refused rather
+  # than ignored: in a join it could stand for another relation's dim. The row that passes holds the
+  # factors' own entries, so an outdated copy of a known entry reads as the current one, and
+  # enumeration and the point test see the same record.
+  #
+  # Every reader of a record's elements — both index thunks, the join, strategy 1 — reads the
+  # normalized lists, so the check sits on their ELEMENTS: it fires when an element is forced and not
+  # before, so a restriction whose pairs or cells are never probed still constructs. Forcing a row
+  # checks all of its dims, and never forces an entry beyond what `key` reads.
+  rowOf =
+    def: dims: where: x:
     let
-      missing = filter (d: !(isAttrs x && x ? ${d})) dims;
       has = if isAttrs x then concatStringsSep ", " (attrNames x) else builtins.typeOf x;
+      missing = filter (d: !(isAttrs x && x ? ${d})) dims;
+      extra = attrNames (removeAttrs x dims);
+      nodes = mapAttrs (d: resolveNode def.factorsByDim.${d}) x;
+      stray = filter (d: nodes.${d} == null) dims;
     in
-    if missing == [ ] then
-      x
+    if missing != [ ] then
+      throw "gen-product: malformed-membership — ${where} lacks dim '${head missing}' (has: ${has})"
+    else if !(isAttrs x) then
+      throw "gen-product: malformed-membership — ${where} is a ${builtins.typeOf x}, not an attrset of coordinates"
+    else if extra != [ ] then
+      throw "gen-product: malformed-membership — ${where} carries '${head extra}', which is not one of its dims (${concatStringsSep ", " dims})"
+    else if stray != [ ] then
+      refuseNotANode " (${where})" def (head stray) x
     else
-      throw "gen-product: malformed-membership — ${where} lacks dim '${head missing}' (has: ${has})";
+      mapAttrs (_: n: n.entry) nodes;
 
   checkRelation =
     def: i: r:
@@ -98,7 +122,7 @@ let
         r
         // {
           pairs = imap0 (
-            j: requireDims "${where} (dims ${concatStringsSep ", " r.dims}) pair ${toString j}" r.dims
+            j: rowOf def r.dims "${where} (dims ${concatStringsSep ", " r.dims}) pair ${toString j}"
           ) r.pairs;
         };
 
@@ -112,7 +136,7 @@ let
     let
       rawCells = m.cells or null;
       cells =
-        if rawCells == null then null else imap0 (i: requireDims "cells[${toString i}]" def.dims) rawCells;
+        if rawCells == null then null else imap0 (i: rowOf def def.dims "cells[${toString i}]") rawCells;
       relations = imap0 (checkRelation def) (m.relations or [ ]);
     in
     {
@@ -201,12 +225,13 @@ let
   # The probe key is the cellId's own codec (`keyTuple` + toJSON), so a join probe and a cellId cannot
   # disagree about what a coordinate is.
   #
-  # The shared-dim set is computed PER PARTIAL, exactly as the scan form computed it. Hoisting it to
-  # the relation's DECLARED dims is shorter but equals the scan form only when every pair's attribute
-  # set is exactly `r.dims` — a precondition no caller is bound by, and the seed partials carry only
-  # the first relation's dims, so the hoisted probe reads an attribute the partial does not have.
-  # Indexing per distinct partial SHAPE keeps the scan form's own test and needs no precondition; a
-  # homogeneous accumulator has one shape and therefore one index.
+  # `partial // pair` is a join only because a normalized pair holds exactly `r.dims` (`rowOf`): every
+  # attribute the pair brings is either a new dim or one the probe key already matched.
+  #
+  # The shared-dim set is computed PER PARTIAL and the probe side indexed per distinct partial SHAPE,
+  # not on the relation's declared dims: a partial holds only the dims joined so far, and the declared
+  # ones would read an attribute it does not have. The accumulator is homogeneous, so there is one
+  # shape and one index.
   #
   # Order is the scan form's: the outer `concatMap` still runs over `acc` in order, and
   # `builtins.groupBy` preserves `r.pairs` order within a bucket. Disjoint dims (`shared == [ ]`) key
@@ -236,7 +261,8 @@ let
         ) acc;
       joined = foldl' extend seed (tail relations);
     in
-    firstSeenById def (filter restriction.predicate joined);
+    # A row is forced before the predicate, so one a predicate ignores is still checked.
+    firstSeenById def (filter (c: builtins.seq c (restriction.predicate c)) joined);
 
   enumerateMembers =
     def: restriction:

@@ -277,6 +277,88 @@ let
       ];
     } p;
   caught = v: (builtins.tryEval (builtins.deepSeq v v)).success;
+
+  # ── rows are the factors' records ──
+  # Entries carry an `env` a predicate reads; the lookups throw on an unknown id.
+  envHosts = {
+    h1 = {
+      id_hash = "h1";
+      name = "h1";
+      env = "prod";
+    };
+    h2 = {
+      id_hash = "h2";
+      name = "h2";
+      env = "dev";
+    };
+  };
+  envUsers = lib.genAttrs [ "u1" "u2" ] (id: {
+    id_hash = id;
+    name = id;
+  });
+  throwingFactor = dim: reg: {
+    inherit dim;
+    graph = {
+      nodes = builtins.attrNames reg;
+      edges = _: [ ];
+      parent = _: null;
+      nodeData = id: reg.${id} or (throw "no ${id}");
+    };
+  };
+  envP = gp.productN "cartesian" [
+    (throwingFactor "host" envHosts)
+    (throwingFactor "user" envUsers)
+  ];
+  current = {
+    host = envHosts.h1;
+    user = envUsers.u1;
+  };
+  # h1's id with a field that has since changed, and h1's id alone.
+  outdated = current // {
+    host = envHosts.h1 // {
+      env = "dev";
+    };
+  };
+  keyOnly = current // {
+    host.id_hash = "h1";
+  };
+  removed = current // {
+    host = {
+      id_hash = "gone";
+      name = "gone";
+      env = "prod";
+    };
+  };
+  isProd = c: c.host.env == "prod";
+  isH1U1 = c: c.host.name == "h1" && c.user.name == "u1";
+  covering = hostPair: userPair: [
+    {
+      dims = [ "host" ];
+      pairs = [ hostPair ];
+    }
+    {
+      dims = [ "user" ];
+      pairs = [ userPair ];
+    }
+  ];
+  members = m: gp.nodeCoordinates (gp.restrict m envP);
+  # The listing and the point test, each `null` when it refuses.
+  answered =
+    m:
+    let
+      listing = builtins.tryEval (
+        builtins.deepSeq (members m) (map (c: "${c.host.name}/${c.user.name}") (members m))
+      );
+      points = lib.filter (c: caught (gp.nodeAt c (gp.restrict m envP))) (
+        lib.concatMap (host: map (user: { inherit host user; }) (builtins.attrValues envUsers)) (
+          builtins.attrValues envHosts
+        )
+      );
+    in
+    {
+      listed = if listing.success then listing.value else null;
+      accepted = map (c: "${c.host.name}/${c.user.name}") points;
+    };
 in
 {
   flake.tests.restrict-membership = {
@@ -355,6 +437,127 @@ in
         true
         true
       ];
+    };
+    # An outdated or partial copy of a known entry stands for the current one: the listing returns the
+    # factor's record, and the predicate reads it on every path.
+    test-outdated-row-reads-as-the-current-entry = {
+      expr = {
+        outdated = members { cells = [ outdated ]; };
+        keyOnly = members { cells = [ keyOnly ]; };
+        pair = members { relations = covering { inherit (outdated) host; } { inherit (current) user; }; };
+        firstSeen = members {
+          cells = [
+            outdated
+            current
+          ];
+          predicate = isProd;
+        };
+      };
+      expected = {
+        outdated = [ current ];
+        keyOnly = [ current ];
+        pair = [ current ];
+        firstSeen = [ current ];
+      };
+    };
+    test-outdated-coordinate-is-addressed-as-the-current-entry =
+      let
+        prod = gp.restrict { predicate = isProd; } envP;
+        id = gp.nodeAt current prod;
+        free = gp.nodeAt { inherit (current) user; };
+      in
+      {
+        expr = {
+          point = gp.nodeAt outdated prod == id;
+          sliceOfRestricted = free (gp.fiber "host" outdated.host prod);
+          restrictedSlice = free (gp.restrict { predicate = isProd; } (gp.fiber "host" outdated.host envP));
+        };
+        expected = {
+          point = true;
+          sliceOfRestricted = builtins.toJSON [ "u1" ];
+          restrictedSlice = builtins.toJSON [ "u1" ];
+        };
+      };
+    # A coordinate that is not a node, and a column that is not one of the record's dims, are refused
+    # by the listing and by the point test alike, also when a valid row stands beside them; the names
+    # are pinned in `ci/tests-error.nix`. The last two are the live controls.
+    test-listing-and-point-test-agree = {
+      expr = {
+        removedCell = answered {
+          cells = [
+            removed
+            current
+          ];
+        };
+        removedPair = answered {
+          relations = covering { inherit (removed) host; } { inherit (current) user; };
+        };
+        removedPairPredicateFalse = answered {
+          relations = [
+            {
+              dims = [
+                "host"
+                "user"
+              ];
+              pairs = [ removed ];
+            }
+          ];
+          predicate = _: false;
+        };
+        extraCell = answered { cells = [ (current // { role = "admin"; }) ]; };
+        extraPair = answered {
+          relations = covering { inherit (current) host; } (current // { host = envHosts.h2; });
+        };
+        extraPairReversed = answered {
+          relations = lib.reverseList (
+            covering { inherit (current) host; } (current // { host = envHosts.h2; })
+          );
+        };
+        # a relation of no dims: its rows are checked although its key reads nothing of them
+        noDimsExtra = answered {
+          relations = [
+            {
+              dims = [ ];
+              pairs = [ { role = "admin"; } ];
+            }
+          ];
+          predicate = isH1U1;
+        };
+        noDims = answered {
+          relations = [
+            {
+              dims = [ ];
+              pairs = [ { } ];
+            }
+          ];
+          predicate = isH1U1;
+        };
+        cells = answered { cells = [ current ]; };
+        pairs = answered { relations = covering { inherit (current) host; } { inherit (current) user; }; };
+      };
+      expected =
+        let
+          refused = {
+            listed = null;
+            accepted = [ ];
+          };
+          served = {
+            listed = [ "h1/u1" ];
+            accepted = [ "h1/u1" ];
+          };
+        in
+        {
+          removedCell = refused;
+          removedPair = refused;
+          removedPairPredicateFalse = refused;
+          extraCell = refused;
+          extraPair = refused;
+          extraPairReversed = refused;
+          noDimsExtra = refused;
+          noDims = served;
+          cells = served;
+          pairs = served;
+        };
     };
     test-clause1-cells = {
       expr = lib.length (gp.nodeCoordinates byCells);

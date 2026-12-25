@@ -129,6 +129,14 @@ in genProduct.cartesian hostFactor userFactor
   An abort inside their body (a bare `entries.${id}`, a type error) is not catchable by `tryEval`, so
   it ends the evaluation instead of raising `not-a-node`. Write
   `entryOf = id: entries.${id} or (throw "…")`, or use gen-graph's `fromRegistry` with the defaults.
+- **A restriction lists nodes; the factors own their records.** A row of `cells` holds one coordinate
+  per dimension of the product, and a pair of a relation one per dimension in that relation's `dims`.
+  When a row is read, by listing the members or by testing one cell, a coordinate that is not a node of
+  its factor is refused as `not-a-node`, and a missing or extra column as `malformed-membership`, each
+  naming the row. An extra column is refused even when it names another dimension of the product. An
+  outdated copy of a known entry is **replaced by the current record without a message**: only its key is
+  read, and `nodeCoordinates`, the predicate and the edges all see what the factor's `entryOf` returns.
+  A bare accessor-graph factor has no way to tell a node from a non-node, so its rows are not checked.
 - **No decomposition.** gen-product *builds* products; it never factors a graph into primes (no
   Sabidussi–Vizing recognition/cancellation). It answers structural questions only — it never
   evaluates content.

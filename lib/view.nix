@@ -18,6 +18,7 @@
 {
   prelude,
   adjacency,
+  factor,
   membership,
   show,
 }:
@@ -43,51 +44,12 @@ let
   inherit (builtins)
     toJSON
     fromJSON
-    tryEval
-    isString
     ;
   inherit (adjacency) targetsFor;
+  inherit (factor) canonicalEntry notANode refuseNotANode;
   inherit (membership) isMember enumerationOf;
 
   inherit (show) renderEntry;
-
-  # Pointwise not-a-node detection (reconciled with Kahn 1974 demand-driven laziness): a coordinate is not-a-node
-  # iff `key entry` throws, `entryOf (key entry)` throws, or the round-trip `key (entryOf (key entry))`
-  # mismatches. Never scans a factor's `nodes` list. Vacuous on the identity codec (round-trip always
-  # holds), where non-nodes surface downstream instead.
-  #
-  # The RESULT DOOR: a `key` that returns is a claim that its value is a node id, so a value that is
-  # never one is a malformed factor, refused by name OUTSIDE the `tryEval` (inside it the name would
-  # be swallowed into a misattributed not-a-node). The shape is gen-graph's `nodeKey`
-  # (`lib/key.nix`): set, list, function and null are refused, every scalar is kept (which scalars
-  # are node ids is a separate ruling, not this door's). Reused by every caller of `notANode`.
-  notANode =
-    f: entry:
-    let
-      k = tryEval (f.key entry);
-      v = k.value;
-    in
-    if !k.success then
-      true
-    else if builtins.isAttrs v || builtins.isList v || builtins.isFunction v || v == null then
-      throw "gen-product: malformed-factor — dim '${f.dim}': `key` returned a ${builtins.typeOf v}, not a node id (a scalar)"
-    else
-      let
-        e = tryEval (f.entryOf k.value);
-      in
-      if !e.success then
-        true
-      else
-        let
-          rt = tryEval (f.key e.value);
-        in
-        if !rt.success then true else rt.value != k.value;
-
-  # The ONE not-a-node refusal, shared by `cell` and `sliceView`: `d` is the first dim, in declared
-  # order, whose coordinate in `coords` `notANode` rejects.
-  refuseNotANode =
-    def: d: coords:
-    throw "gen-product: not-a-node in dim '${d}' — ${renderEntry def.factorsByDim.${d} coords.${d}}";
 
   # `enumeration` is REQUIRED and never defaulted. The member set does not depend on `base`, so every
   # view over one (def, restriction) shares it — but a defaulted `enumeration ? enumerationOf def
@@ -265,8 +227,15 @@ let
     else if missing != [ ] then
       throw "gen-product: missing-dim — cell requires coordinates for: ${concatStringsSep ", " missing}"
     else if badNode != [ ] then
-      refuseNotANode def (head badNode) coords
-    else if restriction != null && !(isMember def restriction (base // coords)) then
+      refuseNotANode "" def (head badNode) coords
+    # The test reads the factors' own entries, fixed coordinates included, as `edges` does: a caller's
+    # record names a node, and its other fields never decide membership.
+    else if
+      restriction != null
+      && !(isMember def restriction (
+        builtins.mapAttrs (d: canonicalEntry def.factorsByDim.${d}) (base // coords)
+      ))
+    then
       throw "gen-product: not-a-member — ${
         showCoords def (base // coords)
       } is outside this restricted product"
@@ -300,7 +269,7 @@ let
       in
       throw "gen-product: unknown-dim '${d}'${fixedNote} — declared (free) dims: ${concatStringsSep ", " freeDims}"
     else if badNode != [ ] then
-      refuseNotANode def (head badNode) partialCoords
+      refuseNotANode "" def (head badNode) partialCoords
     else
       mkView {
         inherit def restriction;
@@ -316,7 +285,6 @@ in
     mkView
     sliceView
     cell
-    notANode
     enumerationOf
     ;
 }
