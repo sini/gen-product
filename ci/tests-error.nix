@@ -932,14 +932,6 @@ in
               msg = exactly "gen-product: not-a-node in dim 'host' — \"ghost\"";
             };
           };
-        # Re-handing a normalized default-key factor from `pg.product.factors` preserves `not-a-node` wording.
-        test-rehanded-default-factor-preserves-not-a-node-words = {
-          expr = gp.nodeAt ghostHost (gp.cartesian pDefault.product.factors.host dUser);
-          expectedError = {
-            type = "ThrownError";
-            msg = exactly "gen-product: not-a-node in dim 'host' — ghost";
-          };
-        };
       };
   };
 }

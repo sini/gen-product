@@ -75,7 +75,7 @@ let
             f
           else
             throw "gen-product: malformed-factor — ${where}: `${name}` is ${prelude.applicableKindOf f}, not a function";
-        defaultKey = if spec ? key then spec.defaultKey or false else true;
+        defaultKey = !(spec ? key);
         entryOf = fn "entryOf" (spec.entryOf or spec.graph.nodeData);
       in
       {

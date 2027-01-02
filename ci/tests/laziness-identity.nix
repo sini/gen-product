@@ -209,5 +209,24 @@ in
           validCoordsOfServed = "occ:admin";
         };
       };
+    # A normalized default-key factor given a new `key` uses the new key (never keeps a stale `defaultKey`).
+    test-rehanded-factor-with-new-key-uses-new-key =
+      let
+        pgRekeyed = gp.cartesian (
+          pgRegistry.product.factors.occ
+          // {
+            key = e: "occ:" + e.name;
+          }
+        ) pFactor;
+      in
+      {
+        expr = gp.nodeAt {
+          occ = {
+            name = "admin";
+          };
+          prov = p1;
+        } pgRekeyed;
+        expected = "[\"occ:admin\",\"p1\"]";
+      };
   };
 }
