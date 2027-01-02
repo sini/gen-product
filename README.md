@@ -136,7 +136,9 @@ in genProduct.cartesian hostFactor userFactor
   naming the row. An extra column is refused even when it names another dimension of the product. An
   outdated copy of a known entry is **replaced by the current record without a message**: only its key is
   read, and `nodeCoordinates`, the predicate and the edges all see what the factor's `entryOf` returns.
-  A bare accessor-graph factor has no way to tell a node from a non-node, so its rows are not checked.
+  A factor explicitly choosing the identity codec (`key = id: id; entryOf = id: id;`) has a
+  vacuous round-trip and cannot prove node membership; supply a pointwise validating `entryOf`
+  (never enumerating `nodes`) when membership validation is required.
 - **No decomposition.** gen-product *builds* products; it never factors a graph into primes (no
   Sabidussi–Vizing recognition/cancellation). It answers structural questions only — it never
   evaluates content.

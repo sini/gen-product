@@ -9,11 +9,10 @@
 # `key` maps a public coordinate value (a registry entry) to the factor graph's node id (an internal
 # key); `entryOf` is its inverse. The default assumes gen-schema instances keyed by `id_hash`.
 #
-# As a convenience a BARE accessor-graph is accepted where a factor spec is expected: its `dim`
-# defaults to its positional index rendered as a string and coordinates ARE the node ids
-# (`key = id: id`, `entryOf = id: id`). This identity codec cannot distinguish non-nodes pointwise,
-# so not-a-node detection is vacuous on this path — den never uses it (identity law); it exists for
-# generic-graph callers.
+# A caller deliberately supplying `key = id: id; entryOf = id: id;` chooses an identity codec:
+# round-trip always succeeds, so `notANode` cannot prove membership (caller-chosen boundary). For
+# pointwise membership validation without enumerating `graph.nodes`, supply an `entryOf` that looks
+# up the domain pointwise (e.g. `id: entries.${id} or (throw "...")`).
 { prelude, show }:
 let
   inherit (prelude)
@@ -25,10 +24,6 @@ let
     ;
   inherit (builtins) toString tryEval;
   inherit (show) renderEntry;
-
-  # A value is a factor spec iff it carries a `graph` field; a bare accessor-graph never does
-  # (it carries edges/parent/nodes/nodeData). The discriminator is total on both shapes.
-  isFactorSpec = spec: spec ? graph;
 
   # Callable is what Nix can apply: gen-prelude `isApplicable`, the fuelled `__functor` walk;
   # and a refusal names the value's kind as gen-prelude renders it.
@@ -52,9 +47,17 @@ let
   # outside `notANode`'s `tryEval`, which would otherwise swallow the name.
   normalizeFactor =
     idx: spec:
-    if isFactorSpec spec then
+    if !(builtins.isAttrs spec) then
+      throw "gen-product: malformed-factor — factor at index ${toString idx} is ${builtins.typeOf spec}, expected factor spec { dim; graph; ... }"
+    else if !(spec ? dim) then
+      throw "gen-product: malformed-factor — factor at index ${toString idx} is missing required field 'dim'"
+    else if !(spec ? graph) then
+      throw "gen-product: malformed-factor — dim '${toString spec.dim}' is missing required field 'graph'"
+    else if !(builtins.isAttrs spec.graph) then
+      throw "gen-product: malformed-factor — dim '${toString spec.dim}': 'graph' is ${builtins.typeOf spec.graph}, expected accessor-graph attrset"
+    else
       let
-        where = "dim '${toString (spec.dim or idx)}'";
+        where = "dim '${toString spec.dim}'";
         fn =
           name: f:
           if callable f then
@@ -81,13 +84,6 @@ let
             throw "gen-product: malformed-factor — ${where}: `entryOf` takes a node id (a scalar), which a pattern formal cannot accept"
           else
             entryOf;
-      }
-    else
-      {
-        dim = toString idx;
-        graph = spec;
-        key = id: id;
-        entryOf = id: id;
       };
 
   # A coordinate resolved through its factor: `{ entry; }`, the factor's own record for the node, or

@@ -69,22 +69,41 @@ let
     (registryFactor "user" users)
   ];
 
-  # Integer node ids on a bare accessor-graph (gen-product's own identity codec).
-  bare = nodes: {
-    inherit nodes;
-    edges = _: [ ];
-    parent = _: null;
-    nodeData = _: { };
+  # Integer/string node ids with explicit `{ dim; graph; key; entryOf; }` identity codec.
+  explicitIdFactor = dim: nodes: {
+    inherit dim;
+    graph = {
+      inherit nodes;
+      edges = _: [ ];
+      parent = _: null;
+      nodeData = _: { };
+    };
+    key = id: id;
+    entryOf = id: id;
   };
-  pBareInt = gp.productN "cartesian" [
-    (bare [
+  pExplicitId = gp.productN "cartesian" [
+    (explicitIdFactor "0" [
       0
       1
     ])
-    (bare [
+    (explicitIdFactor "1" [
       "a"
       "b"
     ])
+  ];
+  poisonGraph = {
+    nodes = throw "POISON_NODES";
+    edges = _: [ ];
+    parent = _: null;
+    nodeData = id: if id == "x" then { id_hash = "x"; } else throw "absent";
+  };
+  pPoisonNodes = gp.productN "cartesian" [
+    {
+      dim = "p";
+      graph = poisonGraph;
+      key = id: id;
+      entryOf = id: if id == "x" then "x" else throw "absent";
+    }
   ];
 in
 {
@@ -201,12 +220,53 @@ in
       );
       expected = "[\"H_axon01\",\"U_sini\"]";
     };
-    test-int-bare-accessor-addresses = {
+    test-explicit-identity-codec-addresses = {
       expr = gp.nodeAt {
         "0" = 1;
         "1" = "a";
-      } pBareInt;
+      } pExplicitId;
       expected = "[1,\"a\"]";
+    };
+    test-bare-accessor-graph-refused = {
+      expr =
+        !(builtins.tryEval (
+          gp.productN "cartesian" [
+            {
+              nodes = [ "a" ];
+              edges = _: [ ];
+              parent = _: null;
+              nodeData = _: { };
+            }
+          ]
+        )).success;
+      expected = true;
+    };
+    test-malformed-graph-typo-refused = {
+      expr =
+        !(builtins.tryEval (
+          gp.productN "cartesian" [
+            {
+              dim = "a";
+              grahp = {
+                nodes = [ "a" ];
+                edges = _: [ ];
+                parent = _: null;
+                nodeData = _: { };
+              };
+            }
+          ]
+        )).success;
+      expected = true;
+    };
+    test-pointwise-entryof-refuses-unknown-with-poison-nodes-untouched = {
+      expr = {
+        ok = gp.nodeAt { p = "x"; } pPoisonNodes;
+        bad = !(builtins.tryEval (gp.nodeAt { p = "missing"; } pPoisonNodes)).success;
+      };
+      expected = {
+        ok = "[\"x\"]";
+        bad = true;
+      };
     };
   };
 }
