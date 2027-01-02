@@ -343,6 +343,70 @@ in
           msg = "expected a set but found a string: \"axon-01\"";
         };
       };
+      test-bare-accessor-graph-refused-with-guidance = {
+        expr = gp.productN "cartesian" [
+          {
+            nodes = [ "a" ];
+            edges = _: [ ];
+            parent = _: null;
+            nodeData = _: { };
+          }
+        ];
+        expectedError = {
+          type = "ThrownError";
+          msg = "gen-product: malformed-factor — factor at index 0 looks like a bare accessor-graph \\(missing 'graph' and 'dim'\\); wrap it as \\{ dim = \"…\"; graph = g; key = id: id; entryOf = id: id; \\} \\(note: the identity codec cannot tell a node from a non-node\\)";
+        };
+      };
+      test-missing-graph-typo-refused-by-name = {
+        expr = gp.productN "cartesian" [
+          {
+            dim = "a";
+            grahp = {
+              nodes = [ "a" ];
+              edges = _: [ ];
+              parent = _: null;
+              nodeData = _: { };
+            };
+          }
+        ];
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-product: malformed-factor — factor at index 0 is missing required field 'graph'";
+        };
+      };
+      test-missing-dim-refused-by-name = {
+        expr = gp.productN "cartesian" [
+          {
+            graph = {
+              nodes = [ "a" ];
+              edges = _: [ ];
+              parent = _: null;
+              nodeData = _: { };
+            };
+          }
+        ];
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-product: malformed-factor — factor at index 0 is missing required field 'dim'";
+        };
+      };
+      test-non-string-dim-refused-by-name = {
+        expr = gp.productN "cartesian" [
+          {
+            dim = 1;
+            graph = {
+              nodes = [ "a" ];
+              edges = _: [ ];
+              parent = _: null;
+              nodeData = _: { };
+            };
+          }
+        ];
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-product: malformed-factor — factor at index 0: 'dim' is int, expected a string";
+        };
+      };
     };
     # P2 (R7): an unknown option of `quotient` is refused by name at `quotient opts`, and a missing
     # factor of the lexicographic sugar at its record's application.

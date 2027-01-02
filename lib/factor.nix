@@ -49,15 +49,18 @@ let
     idx: spec:
     if !(builtins.isAttrs spec) then
       throw "gen-product: malformed-factor — factor at index ${toString idx} is ${builtins.typeOf spec}, expected factor spec { dim; graph; ... }"
+    else if !(spec ? graph) then
+      if spec ? edges || spec ? nodes then
+        throw "gen-product: malformed-factor — factor at index ${toString idx} looks like a bare accessor-graph (missing 'graph' and 'dim'); wrap it as { dim = \"…\"; graph = g; key = id: id; entryOf = id: id; } (note: the identity codec cannot tell a node from a non-node)"
+      else
+        throw "gen-product: malformed-factor — factor at index ${toString idx} is missing required field 'graph'"
     else if !(spec ? dim) then
       throw "gen-product: malformed-factor — factor at index ${toString idx} is missing required field 'dim'"
-    else if !(spec ? graph) then
-      throw "gen-product: malformed-factor — dim '${toString spec.dim}' is missing required field 'graph'"
-    else if !(builtins.isAttrs spec.graph) then
-      throw "gen-product: malformed-factor — dim '${toString spec.dim}': 'graph' is ${builtins.typeOf spec.graph}, expected accessor-graph attrset"
+    else if !(builtins.isString spec.dim) then
+      throw "gen-product: malformed-factor — factor at index ${toString idx}: 'dim' is ${builtins.typeOf spec.dim}, expected a string"
     else
       let
-        where = "dim '${toString spec.dim}'";
+        where = "dim '${spec.dim}'";
         fn =
           name: f:
           if callable f then

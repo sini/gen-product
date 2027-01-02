@@ -268,5 +268,26 @@ in
         bad = true;
       };
     };
+    test-lazy-custom-codec-leaves-graph-untouched = {
+      expr =
+        let
+          p = gp.productN "cartesian" [
+            {
+              dim = "a";
+              graph = throw "GRAPH";
+              key = id: id;
+              entryOf = id: id;
+            }
+          ];
+        in
+        {
+          dims = p.product.dims;
+          cell = gp.nodeAt { a = "x"; } p;
+        };
+      expected = {
+        dims = [ "a" ];
+        cell = "[\"x\"]";
+      };
+    };
   };
 }
