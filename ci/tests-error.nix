@@ -850,6 +850,96 @@ in
             msg = "attribute 'missing' missing";
           };
         };
+        # ── `entryAt`: `entryOf` returning `null` is refused by name on every reading path, never served as `null` ──
+        test-absent-id-in-nodes-refused-by-nodeCoordinates =
+          let
+            pStale = gp.cartesian {
+              dim = "host";
+              graph = {
+                nodes = [
+                  hosts.H_axon01.id_hash
+                  "ghost"
+                ];
+                edges = _: [ ];
+                parent = _: null;
+                nodeData = id: hosts.${id} or null;
+              };
+            } dUser;
+          in
+          {
+            expr = gp.nodeCoordinates pStale;
+            expectedError = {
+              type = "ThrownError";
+              msg = exactly "gen-product: not-a-node in dim 'host' — \"ghost\"";
+            };
+          };
+        test-absent-id-refused-by-coordsOf =
+          let
+            pNull = gp.cartesian {
+              dim = "host";
+              graph = {
+                nodes = [ hosts.H_axon01.id_hash ];
+                edges = _: [ ];
+                parent = _: null;
+                nodeData = id: hosts.${id} or null;
+              };
+            } dUser;
+          in
+          {
+            expr = (gp.coordsOf "[\"ghost\",\"U_sini\"]" pNull).host;
+            expectedError = {
+              type = "ThrownError";
+              msg = exactly "gen-product: not-a-node in dim 'host' — \"ghost\"";
+            };
+          };
+        test-absent-id-refused-by-nodeData-and-ofCell =
+          let
+            pNull = gp.cartesian {
+              dim = "host";
+              graph = {
+                nodes = [ hosts.H_axon01.id_hash ];
+                edges = _: [ ];
+                parent = _: null;
+                nodeData = id: hosts.${id} or null;
+              };
+            } dUser;
+          in
+          {
+            expr = (gp.projectTo "host" pNull).projection.ofCell "[\"ghost\",\"U_sini\"]";
+            expectedError = {
+              type = "ThrownError";
+              msg = exactly "gen-product: not-a-node in dim 'host' — \"ghost\"";
+            };
+          };
+        test-absent-id-refused-by-restricted-edges =
+          let
+            pEdgeToGhost = gp.restrict { predicate = c: c.host.name == "axon-01"; } (
+              gp.cartesian {
+                dim = "host";
+                graph = {
+                  nodes = [ hosts.H_axon01.id_hash ];
+                  edges = id: if id == hosts.H_axon01.id_hash then [ "ghost" ] else [ ];
+                  parent = _: null;
+                  nodeData = id: hosts.${id} or null;
+                };
+              } dUser
+            );
+          in
+          {
+            expr = pEdgeToGhost.edges (gp.nodeAt goodCoords pEdgeToGhost);
+            expectedError = {
+              type = "ThrownError";
+              msg = exactly "gen-product: not-a-node in dim 'host' — \"ghost\"";
+            };
+          };
+        # Re-handing a normalized default-key factor from `pg.product.factors` preserves `not-a-node` wording.
+        test-rehanded-default-factor-preserves-not-a-node-words = {
+          expr = gp.nodeAt ghostHost (gp.cartesian pDefault.product.factors.host dUser);
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: not-a-node in dim 'host' — ghost";
+          };
+        };
       };
   };
 }

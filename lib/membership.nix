@@ -40,7 +40,7 @@ let
     mapAttrs
     removeAttrs
     ;
-  inherit (factor) resolveNode refuseNotANode;
+  inherit (factor) entryAt resolveNode refuseNotANode;
 
   # A `def` here is { kind; dims; factorsByDim; factorsList; }.
   keyTuple =
@@ -194,7 +194,7 @@ let
       acc: d:
       let
         f = def.factorsByDim.${d};
-        entries = map (id: f.entryOf id) f.graph.nodes;
+        entries = map (entryAt f) f.graph.nodes;
       in
       concatMap (partial: map (e: partial // { ${d} = e; }) entries) acc
     ) [ { } ] def.dims;

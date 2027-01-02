@@ -174,5 +174,40 @@ in
       );
       expected = true;
     };
+    # `entryAt`: `null` returned by `entryOf` on a stale id is refused catchably by listing, slices,
+    # `coordsOf`, `nodeData`, and `projectTo.ofCell`, never served as `{ occ = null; }`.
+    test-entryAt-refuses-null-on-listing-and-coordsOf =
+      let
+        pStale = gp.cartesian {
+          dim = "occ";
+          graph = {
+            nodes = [
+              admin.id_hash
+              "occ:ghost"
+            ];
+            edges = _: [ ];
+            parent = _: null;
+            nodeData = id: nullEntries.${id} or null;
+          };
+        } pFactor;
+      in
+      {
+        expr = {
+          listingRefused = fails (gp.nodeCoordinates pStale);
+          sliceListingRefused = fails (gp.nodeCoordinates (gp.fiber "prov" p1 pStale));
+          coordsOfRefused = fails (gp.coordsOf "[\"occ:ghost\",\"p1\"]" pStale).occ;
+          nodeDataRefused = fails (pStale.nodeData "[\"occ:ghost\",\"p1\"]").occ;
+          ofCellRefused = fails ((gp.projectTo "occ" pStale).projection.ofCell "[\"occ:ghost\",\"p1\"]");
+          validCoordsOfServed = (gp.coordsOf "[\"occ:admin\",\"p1\"]" pStale).occ.id_hash;
+        };
+        expected = {
+          listingRefused = true;
+          sliceListingRefused = true;
+          coordsOfRefused = true;
+          nodeDataRefused = true;
+          ofCellRefused = true;
+          validCoordsOfServed = "occ:admin";
+        };
+      };
   };
 }

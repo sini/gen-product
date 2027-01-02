@@ -46,7 +46,12 @@ let
     fromJSON
     ;
   inherit (adjacency) targetsFor;
-  inherit (factor) canonicalEntry notANode refuseNotANode;
+  inherit (factor)
+    entryAt
+    canonicalEntry
+    notANode
+    refuseNotANode
+    ;
   inherit (membership) isMember enumerationOf;
 
   inherit (show) renderEntry;
@@ -88,7 +93,7 @@ let
         listToAttrs (
           imap0 (i: d: {
             name = d;
-            value = (def.factorsByDim.${d}).entryOf (elemAt keys i);
+            value = entryAt def.factorsByDim.${d} (elemAt keys i);
           }) freeDims
         );
 
@@ -118,7 +123,7 @@ let
         listToAttrs (
           imap0 (i: d: {
             name = d;
-            value = (def.factorsByDim.${d}).entryOf (elemAt fullKeys i);
+            value = entryAt def.factorsByDim.${d} (elemAt fullKeys i);
           }) allDims
         );
 

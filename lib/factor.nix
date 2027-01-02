@@ -75,7 +75,7 @@ let
             f
           else
             throw "gen-product: malformed-factor — ${where}: `${name}` is ${prelude.applicableKindOf f}, not a function";
-        defaultKey = !(spec ? key);
+        defaultKey = if spec ? key then spec.defaultKey or false else true;
         entryOf = fn "entryOf" (spec.entryOf or spec.graph.nodeData);
       in
       {
@@ -138,8 +138,17 @@ let
 
   notANode = f: entry: resolveNode f entry == null;
 
+  # Resolve a node id through a factor's `entryOf`, refusing `null` (absence) by name so no
+  # enumeration, decoding, or projection path ever serves `null` as a node entry.
+  entryAt =
+    f: id:
+    let
+      e = f.entryOf id;
+    in
+    if e == null then throw "gen-product: not-a-node in dim '${f.dim}' — ${builtins.toJSON id}" else e;
+
   # The factor's own record for a coordinate already known to be a node.
-  canonicalEntry = f: entry: f.entryOf (f.key entry);
+  canonicalEntry = f: entry: entryAt f (f.key entry);
 
   # The ONE not-a-node refusal, shared by addressing, slicing and membership rows: `d` is the first
   # dim, in declared order, whose coordinate in `coords` `notANode` rejects; `where` is "" or a suffix
@@ -182,6 +191,7 @@ in
     checkFactors
     resolveNode
     notANode
+    entryAt
     canonicalEntry
     refuseNotANode
     firstDuplicate
