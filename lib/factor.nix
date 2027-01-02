@@ -50,7 +50,7 @@ let
     if !(builtins.isAttrs spec) then
       throw "gen-product: malformed-factor — factor at index ${toString idx} is ${builtins.typeOf spec}, expected factor spec { dim; graph; ... }"
     else if !(spec ? graph) then
-      if spec ? edges || spec ? nodes then
+      if !(spec ? dim) && (spec ? edges || spec ? nodes) then
         throw "gen-product: malformed-factor — factor at index ${toString idx} looks like a bare accessor-graph (missing 'graph' and 'dim'); wrap it as { dim = \"…\"; graph = g; key = id: id; entryOf = id: id; } (note: the identity codec cannot tell a node from a non-node)"
       else
         throw "gen-product: malformed-factor — factor at index ${toString idx} is missing required field 'graph'"
