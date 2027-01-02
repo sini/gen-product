@@ -117,18 +117,20 @@ in genProduct.cartesian hostFactor userFactor
 - **Identity at the boundary.** Coordinates are **registry entries** keyed by dimension name; cellIds
   are opaque internal keys (canonical `builtins.toJSON` of the ordered factor node ids). No public
   function takes or returns a `"kind:name"` string.
-- **Factor-spec contract.** A codec failure gen-product can decide is a named refusal: the default
-  `key` refuses a coordinate without `id_hash` (so `nodeAt` says `not-a-node`); a `key` or `entryOf`
-  that Nix cannot apply (gen-prelude's `isApplicable`, so `{ __functor = _: 5; }` included, and a
-  functor reaching no function within 32 `__functor` steps, named so), an `entryOf` with a set pattern
-  (read where the node id meets it, by gen-prelude's `applicablePatternOf`, so `{ ... }:`, `{ }:` and
-  a destructuring functor, nested or not, included), and a `key` returning a set, list,
-  function or null are `malformed-factor`, refused when the product is built or the cell addressed.
-  What it cannot decide is the caller's: a supplied `entryOf` (or the graph's `nodeData` when
-  `entryOf` is defaulted) and a supplied `key` must **return or `throw`** on a non-node, never abort.
-  An abort inside their body (a bare `entries.${id}`, a type error) is not catchable by `tryEval`, so
-  it ends the evaluation instead of raising `not-a-node`. Write
-  `entryOf = id: entries.${id} or (throw "…")`, or use gen-graph's `fromRegistry` with the defaults.
+- **Factor-spec contract.** A codec failure gen-product can decide is a named refusal: under the
+  default `key`, a non-attrset or an attrset without `id_hash` is absent (so `nodeAt` says
+  `not-a-node`), while a demanded `id_hash` that throws propagates its own error; a `key` or
+  `entryOf` that Nix cannot apply (gen-prelude's `isApplicable`, so `{ __functor = _: 5; }`
+  included, and a functor reaching no function within 32 `__functor` steps, named so), an `entryOf`
+  with a set pattern (read where the node id meets it, by gen-prelude's `applicablePatternOf`, so
+  `{ ... }:`, `{ }:` and a destructuring functor, nested or not, included), and a `key` returning a
+  set, list, function or null are `malformed-factor`, refused when the product is built or the cell
+  addressed. Absence is a **value**, never a `throw`: `resolveNode` runs with no `tryEval`, so
+  any `throw` inside `key`, `entryOf`, `graph.nodeData`, or a coordinate's `id_hash` propagates
+  with its own message instead of becoming `not-a-node`. Signal an unknown node by returning `null`
+  (`entryOf = id: entries.${id} or null`), or use gen-graph's `fromRegistry` / `mkGraph` with the
+  defaults (whose `nodeData` returns `{ }`, lacking `id_hash`). An abort inside a caller's body
+  (a bare `entries.${id}`, a type error) ends evaluation unchanged.
 - **A restriction lists nodes; the factors own their records.** A row of `cells` holds one coordinate
   per dimension of the product, and a pair of a relation one per dimension in that relation's `dims`.
   When a row is read, by listing the members or by testing one cell, a coordinate that is not a node of

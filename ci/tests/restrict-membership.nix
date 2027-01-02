@@ -296,18 +296,20 @@ let
     id_hash = id;
     name = id;
   });
-  throwingFactor = dim: reg: {
+  # Returns `null` when absent (changed from `or (throw "no ${id}")` because `resolveNode`
+  # signals absence by value rather than catching throws, so throws propagate as real errors).
+  partialFactor = dim: reg: {
     inherit dim;
     graph = {
       nodes = builtins.attrNames reg;
       edges = _: [ ];
       parent = _: null;
-      nodeData = id: reg.${id} or (throw "no ${id}");
+      nodeData = id: reg.${id} or null;
     };
   };
   envP = gp.productN "cartesian" [
-    (throwingFactor "host" envHosts)
-    (throwingFactor "user" envUsers)
+    (partialFactor "host" envHosts)
+    (partialFactor "user" envUsers)
   ];
   current = {
     host = envHosts.h1;

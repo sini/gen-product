@@ -1,6 +1,6 @@
 # identity-errors (law P15): public inputs are registry entries (or caller-keyed ids via explicit
 # `key`); no public function accepts a "kind:name" string. Every §4.6 addressing error is a
-# definition-time throw. not-a-node detection fixtures: an explicit-throw `entryOf` control,
+# definition-time throw. not-a-node detection fixtures: a `null`-returning `entryOf` control,
 # round-trip-mismatching `entryOf`, and the VACUOUS identity-codec path (a non-node passes `cell`,
 # pinned as documented behaviour). The fixture's naive `entryOf` (uncaught EvalError)
 # is pinned separately, on `../tests-error.nix`: its `expr` aborts, and `checks.default` forces every
@@ -59,11 +59,10 @@ let
   # missing-dim: partial coords to cell.
   missingDim = fails (gp.nodeAt { host = hosts.H_axon01; } p);
 
-  # not-a-node — (b) control: an entryOf that fails via an EXPLICIT `throw` (a caller-authored
-  # guard, distinct from the fixture's naive idiom — see `../tests-error.nix`) IS caught by the
-  # same harness — notANode's tryEval catches throw/assert, just not a plain missing-attribute
-  # selector. Same harness, same run.
-  throwEntryOf = {
+  # not-a-node — (b) control: `entryOf` returns `null` for unknown ids (changed from
+  # `throw "no such host"` because `resolveNode` signals absence by value rather than catching
+  # throws, so throws propagate as real errors while `null` raises `not-a-node`).
+  nullEntryOf = {
     dim = "host";
     graph = {
       nodes = builtins.attrNames hosts;
@@ -72,24 +71,24 @@ let
       nodeData = id: hosts.${id};
     };
     key = e: e.id_hash;
-    entryOf = id: if id == "ghost" then throw "no such host" else hosts.${id};
+    entryOf = id: if id == "ghost" then null else hosts.${id};
   };
-  pThrow = gp.productN "cartesian" [
-    throwEntryOf
+  pNull = gp.productN "cartesian" [
+    nullEntryOf
     uf
   ];
-  notNodeExplicitThrowControl = fails (
+  notNodeNullEntryOfControl = fails (
     gp.nodeAt {
       host = {
         id_hash = "ghost";
         name = "ghost";
       };
       user = users.U_sini;
-    } pThrow
+    } pNull
   );
 
   # not-a-node — (c) round-trip-mismatching entryOf (always returns a fixed wrong entry).
-  mismatchEntryOf = throwEntryOf // {
+  mismatchEntryOf = nullEntryOf // {
     entryOf = _: {
       id_hash = "WRONG";
       name = "wrong";
@@ -161,8 +160,8 @@ in
     };
     # test-not-a-node-throwing-entryof lives on `../tests-error.nix`: its `expr` aborts, and
     # `checks.default` forces every `expr` under `flake.tests` unconditionally.
-    test-not-a-node-explicit-throw-control = {
-      expr = notNodeExplicitThrowControl;
+    test-not-a-node-null-entryof = {
+      expr = notNodeNullEntryOfControl;
       expected = true;
     };
     test-not-a-node-roundtrip-mismatch = {

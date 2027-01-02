@@ -71,8 +71,9 @@ let
     (defaultFactor "host" hosts)
     (defaultFactor "user" users)
   ];
-  # A factor whose `entryOf` REPRESENTS its partiality (explicit throw), overridden per cell so each
-  # door is exercised with every other part of the spec well-formed.
+  # A factor whose `entryOf` represents absence by returning `null` (changed from
+  # `or (throw "not a node: ${id}")` because `resolveNode` signals absence by value rather than
+  # catching throws), overridden per cell so each door is exercised with every other part well-formed.
   explicitHost = {
     dim = "host";
     graph = {
@@ -82,7 +83,7 @@ let
       nodeData = id: hosts.${id};
     };
     key = e: e.id_hash;
-    entryOf = id: hosts.${id} or (throw "not a node: ${id}");
+    entryOf = id: hosts.${id} or null;
   };
   withHost =
     over:
@@ -533,5 +534,322 @@ in
         };
       };
     };
+    # Option B structural-absence contract: `resolveNode` runs with no `tryEval`.
+    # Every throw inside a demanded `id_hash`, `key`, `entryOf`, or `graph.nodeData` propagates
+    # with its own message across every door that asks `notANode`, while structural absence
+    # (non-attrset, missing `id_hash`, foreign or unregistered id, round-trip mismatch, or `null`
+    # from `entryOf`) stays refused by name as `not-a-node`, and custom `key` returning `null`
+    # stays `malformed-factor`.
+    flake.testsError.resolve-node-errors =
+      let
+        missingOptMsg = "the option 'occurrences.public.domain' is used but not defined";
+        brokenCoord = {
+          id_hash = throw missingOptMsg;
+          name = "public";
+        };
+        brokenCoords = {
+          host = brokenCoord;
+          user = users.U_sini;
+        };
+        abortedCoord = {
+          id_hash = ({ }).missing;
+          name = "aborted";
+        };
+        dHost = defaultFactor "host" hosts;
+        dUser = defaultFactor "user" users;
+        pTensor = gp.tensor dHost dUser;
+        pStrong = gp.strong dHost dUser;
+        pLex = gp.lexicographic {
+          major = dHost;
+          minor = dUser;
+        };
+        # `mkGraph` whose `nodeData` map fails on a broken sibling `public` when valid `admin` is looked up.
+        pBrokenMkGraph = gp.cartesian {
+          dim = "host";
+          graph = graph.mkGraph {
+            nodeData = builtins.listToAttrs [
+              {
+                name = hosts.H_axon01.id_hash;
+                value = hosts.H_axon01;
+              }
+              {
+                name = brokenCoord.id_hash;
+                value = brokenCoord;
+              }
+            ];
+            edges = [ ];
+          };
+        } dUser;
+        pForged = gp.cartesian {
+          dim = "host";
+          graph = {
+            nodes = [ hosts.H_axon01.id_hash ];
+            edges = _: [ ];
+            parent = _: null;
+            nodeData = _: {
+              id_hash = "H_forged";
+              name = "forged";
+            };
+          };
+        } dUser;
+      in
+      {
+        # ── Demanded broken `id_hash` propagates verbatim across EVERY door that asks `notANode` ──
+        test-broken-id-cartesian = {
+          expr = gp.nodeAt brokenCoords pDefault;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        test-broken-id-tensor = {
+          expr = gp.nodeAt brokenCoords pTensor;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        test-broken-id-strong = {
+          expr = gp.nodeAt brokenCoords pStrong;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        test-broken-id-lexicographic = {
+          expr = gp.nodeAt brokenCoords pLex;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        test-broken-id-slice = {
+          expr = (gp.slice { host = brokenCoord; } pDefault).nodes;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        test-broken-id-fiber = {
+          expr = (gp.fiber "host" brokenCoord pDefault).nodes;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        test-broken-id-containment-chain = {
+          expr = gp.containmentChain brokenCoords (gp.linearizeByDimOrder [
+            "host"
+            "user"
+          ]) pDefault;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        test-broken-id-restrict-cells = {
+          expr = gp.nodeCoordinates (
+            gp.restrict {
+              cells = [
+                goodCoords
+                brokenCoords
+              ];
+            } pDefault
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        test-broken-id-restrict-point-test = {
+          expr = gp.nodeAt goodCoords (
+            gp.restrict {
+              cells = [
+                goodCoords
+                brokenCoords
+              ];
+            } pDefault
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        test-broken-id-restrict-relations = {
+          expr = gp.nodeCoordinates (
+            gp.restrict {
+              relations = [
+                {
+                  dims = [ "host" ];
+                  pairs = [ { host = brokenCoord; } ];
+                }
+              ];
+            } pDefault
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        # Demanded valid coordinate over `mkGraph` whose `nodeData` fails on a broken sibling:
+        # surfaces the broken sibling's error instead of blaming the valid coordinate as `not-a-node`.
+        test-broken-mkgraph-nodedata-does-not-blame-valid-coord = {
+          expr = gp.nodeAt goodCoords pBrokenMkGraph;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly missingOptMsg;
+          };
+        };
+        # ── Wrong programs: callers still throwing in `entryOf`, `nodeData`, `key`, or canonical entry ──
+        test-throwing-custom-entryof-propagates = {
+          expr = gp.nodeAt ghostHost (withHost {
+            entryOf = id: hosts.${id} or (throw "caller-entryof-missing: ${id}");
+          });
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "caller-entryof-missing: ghost";
+          };
+        };
+        test-throwing-default-nodedata-propagates = {
+          expr = gp.nodeAt ghostHost (
+            gp.cartesian {
+              dim = "host";
+              graph = {
+                nodes = builtins.attrNames hosts;
+                edges = _: [ ];
+                parent = _: null;
+                nodeData = id: hosts.${id} or (throw "caller-nodedata-missing: ${id}");
+              };
+            } dUser
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "caller-nodedata-missing: ghost";
+          };
+        };
+        test-throwing-custom-key-propagates = {
+          expr =
+            gp.nodeAt
+              (
+                goodCoords
+                // {
+                  host = {
+                    name = "nohash";
+                  };
+                }
+              )
+              (withHost {
+                key = e: e.id_hash or (throw "caller-key-missing");
+              });
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "caller-key-missing";
+          };
+        };
+        test-throwing-canonical-entry-id-propagates = {
+          expr = gp.nodeAt goodCoords (
+            gp.cartesian {
+              dim = "host";
+              graph = {
+                nodes = [ hosts.H_axon01.id_hash ];
+                edges = _: [ ];
+                parent = _: null;
+                nodeData = _: {
+                  id_hash = throw "canonical-id-broken";
+                  name = "axon-01";
+                };
+              };
+            } dUser
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "canonical-id-broken";
+          };
+        };
+        # ── Genuine non-nodes and malformed inputs still refused by name as today ──
+        test-scalar-int-refused-as-not-a-node = {
+          expr = gp.nodeAt (goodCoords // { host = 42; }) pDefault;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: not-a-node in dim 'host' — <malformed-entry>";
+          };
+        };
+        test-foreign-entry-refused-as-not-a-node = {
+          expr = gp.nodeAt (goodCoords // { host = users.U_sini; }) pDefault;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: not-a-node in dim 'host' — sini";
+          };
+        };
+        test-malformed-entry-no-id-hash-refused-as-not-a-node = {
+          expr = gp.nodeAt (
+            goodCoords
+            // {
+              host = {
+                name = "nohash";
+              };
+            }
+          ) pDefault;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: not-a-node in dim 'host' — nohash";
+          };
+        };
+        test-unregistered-id-tensor-refused-as-not-a-node = {
+          expr = gp.nodeAt ghostHost pTensor;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: not-a-node in dim 'host' — ghost";
+          };
+        };
+        test-unregistered-id-strong-refused-as-not-a-node = {
+          expr = gp.nodeAt ghostHost pStrong;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: not-a-node in dim 'host' — ghost";
+          };
+        };
+        test-unregistered-id-lexicographic-refused-as-not-a-node = {
+          expr = gp.nodeAt ghostHost pLex;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: not-a-node in dim 'host' — ghost";
+          };
+        };
+        test-unregistered-id-containment-chain-refused-as-not-a-node = {
+          expr = gp.containmentChain ghostHost (gp.linearizeByDimOrder [
+            "host"
+            "user"
+          ]) pDefault;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: not-a-node in dim 'host' — ghost";
+          };
+        };
+        test-forged-roundtrip-refused-as-not-a-node = {
+          expr = gp.nodeAt goodCoords pForged;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: not-a-node in dim 'host' — axon-01";
+          };
+        };
+        test-custom-key-returning-null-stays-malformed-factor = {
+          expr = gp.nodeAt goodCoords (withHost {
+            key = _: null;
+          });
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-product: malformed-factor — dim 'host': `key` returned a null, not a node id (a scalar)";
+          };
+        };
+        # ── Entry whose identity ABORTS (EvalError — never caught by `tryEval` before or after) ──
+        test-aborting-id-hash-stays-eval-error = {
+          expr = gp.nodeAt (goodCoords // { host = abortedCoord; }) pDefault;
+          expectedError = {
+            type = "EvalError";
+            msg = "attribute 'missing' missing";
+          };
+        };
+      };
   };
 }

@@ -53,7 +53,7 @@ let
       if dup != null then
         throw "gen-product: duplicate-dim '${dup}' — two factors share a dimension name"
       else
-        # The factor-shape doors fire HERE, outside notANode's tryEval, so their names survive.
+        # The factor-shape doors fire HERE at construction, before any cell is addressed.
         checkFactors factors
           # A fresh `def` and no restriction — there is nothing to share from, so the constructed
           # product derives its own member set.

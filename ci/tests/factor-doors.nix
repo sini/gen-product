@@ -2,8 +2,8 @@
 # themselves are pinned BY MESSAGE on `../tests-error.nix` (`factor-doors`), because a success-only
 # table cannot tell a named refusal from a misattributed one.
 #
-# - The default codec's not-a-node is CATCHABLE: `key` defaults to a door that throws on a
-#   coordinate without `id_hash`, so `notANode`'s `tryEval` observes it and `cell` refuses by name.
+# - The default codec's not-a-node is CATCHABLE: `resolveNode` checks `isAttrs entry && entry ? id_hash`
+#   structurally so a coordinate without `id_hash` or absent from `nodeData` raises `not-a-node`.
 # - The default codec still addresses a real node, with and without a restriction (live controls).
 # - Scalar node ids that are not strings keep addressing: the result door refuses only what
 #   gen-graph's `nodeKey` refuses (set, list, function, null), so an INTEGER id works, on a factor
@@ -61,8 +61,9 @@ let
       nodeData = i: builtins.elemAt ints i;
     };
     key = e: e.n;
-    entryOf =
-      i: if builtins.isInt i && i >= 0 && i < 2 then builtins.elemAt ints i else throw "not a node";
+    # Returns `null` when out of range (changed from `throw "not a node"` because `resolveNode`
+    # signals absence by value rather than catching throws).
+    entryOf = i: if builtins.isInt i && i >= 0 && i < 2 then builtins.elemAt ints i else null;
   };
   pInt = gp.productN "cartesian" [
     intFactor
@@ -91,18 +92,20 @@ let
       "b"
     ])
   ];
+  # Returns `null` when absent (changed from `throw "absent"` because `resolveNode` uses no
+  # `tryEval` and treats `null` as absence so real throws propagate unmasked).
   poisonGraph = {
     nodes = throw "POISON_NODES";
     edges = _: [ ];
     parent = _: null;
-    nodeData = id: if id == "x" then { id_hash = "x"; } else throw "absent";
+    nodeData = id: if id == "x" then { id_hash = "x"; } else null;
   };
   pPoisonNodes = gp.productN "cartesian" [
     {
       dim = "p";
       graph = poisonGraph;
       key = id: id;
-      entryOf = id: if id == "x" then "x" else throw "absent";
+      entryOf = id: if id == "x" then "x" else null;
     }
   ];
 in

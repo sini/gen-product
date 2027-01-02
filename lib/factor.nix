@@ -9,10 +9,18 @@
 # `key` maps a public coordinate value (a registry entry) to the factor graph's node id (an internal
 # key); `entryOf` is its inverse. The default assumes gen-schema instances keyed by `id_hash`.
 #
+# Absence is a VALUE, never a `throw`:
+#   - Under the default `key`, a non-attrset or an attrset without `id_hash` is not a node.
+#   - From `entryOf` (or `graph.nodeData` when `entryOf` is defaulted), `null` (or, under the
+#     default `key`, an attrset without `id_hash` such as `gen-graph`'s total `{ }` fallback)
+#     signals that the node id is absent.
+#   - Any `throw` inside `key`, `entryOf`, `graph.nodeData`, or a coordinate's `id_hash` is a real
+#     evaluation error and propagates unmasked (`resolveNode` uses no `tryEval`).
+#
 # A caller deliberately supplying `key = id: id; entryOf = id: id;` chooses an identity codec:
 # round-trip always succeeds, so `notANode` cannot prove membership (caller-chosen boundary). For
 # pointwise membership validation without enumerating `graph.nodes`, supply an `entryOf` that looks
-# up the domain pointwise (e.g. `id: entries.${id} or (throw "...")`).
+# up the domain pointwise and returns `null` when absent (e.g. `id: entries.${id} or null`).
 { prelude, show }:
 let
   inherit (prelude)
@@ -22,7 +30,7 @@ let
     head
     tail
     ;
-  inherit (builtins) toString tryEval;
+  inherit (builtins) toString;
   inherit (show) renderEntry;
 
   # Callable is what Nix can apply: gen-prelude `isApplicable`, the fuelled `__functor` walk;
@@ -31,8 +39,9 @@ let
 
   # THE FACTOR-SPEC DOORS (ADR-0025 item 1). A codec failure gen-product can decide
   # is refused by name; one it cannot is the caller's contract (README, "Factor-spec contract").
-  #  - The default `key` is gen-product's own, so its partiality is a `throw`, which `notANode`'s
-  #    `tryEval` observes: `cell` then refuses `not-a-node`. Anywhere else it surfaces as itself.
+  #  - Under the default `key`, `resolveNode` checks `isAttrs entry && entry ? id_hash` structurally
+  #    without forcing `entry.id_hash`: a missing `id_hash` or non-attrset becomes `not-a-node`,
+  #    while an error inside a present `entry.id_hash` propagates with its own message.
   #  - `key` / `entryOf` must be callable, and `entryOf` must not have a set pattern: it takes a
   #    node id, a scalar (gen-graph's `nodeKey` refuses sets), and a set pattern accepts only a set.
   #    The pattern is read where the node id meets it, by gen-prelude's `applicablePatternOf`
@@ -43,8 +52,7 @@ let
   #    not read here; a rendering the reader cannot parse meets `gen-prelude.patternOf:`'s own
   #    named refusal. The reader holds gen's one
   #    `builtins.toXML` parse; this library calls `toXML` nowhere.
-  # These two are thunks inside the normalized factor; `checkFactors` forces them at construction,
-  # outside `notANode`'s `tryEval`, which would otherwise swallow the name.
+  # These two are thunks inside the normalized factor; `checkFactors` forces them at construction.
   normalizeFactor =
     idx: spec:
     if !(builtins.isAttrs spec) then
@@ -67,10 +75,12 @@ let
             f
           else
             throw "gen-product: malformed-factor — ${where}: `${name}` is ${prelude.applicableKindOf f}, not a function";
+        defaultKey = !(spec ? key);
         entryOf = fn "entryOf" (spec.entryOf or spec.graph.nodeData);
       in
       {
         inherit (spec) dim graph;
+        inherit defaultKey;
         key = fn "key" (
           spec.key or (
             entry:
@@ -91,31 +101,40 @@ let
 
   # A coordinate resolved through its factor: `{ entry; }`, the factor's own record for the node, or
   # `null` when the coordinate is not a node. Pointwise (reconciled with Kahn 1974
-  # demand-driven laziness): not-a-node iff `key entry` throws, `entryOf (key entry)` throws, or the
-  # round-trip `key (entryOf (key entry))` mismatches. Never scans a factor's `nodes` list. Vacuous on
-  # the identity codec (round-trip always holds), where non-nodes surface downstream instead.
+  # demand-driven laziness): never scans a factor's `nodes` list, and uses no `tryEval`.
+  #   - Under the default `key`, a non-attrset or an attrset without `id_hash` is absent (`null`);
+  #     when `id_hash` is present, its value is evaluated directly so real errors propagate.
+  #   - From `entryOf`, `null` (or, under the default `key`, a value without `id_hash`, such as
+  #     `gen-graph`'s `{ }`) is absent (`null`); a round-trip key mismatch is also absent (`null`).
+  #   - Any `throw` in `key`, `entryOf`, `graph.nodeData`, or a demanded `id_hash` surfaces verbatim.
+  # Vacuous on the identity codec (round-trip always holds), where non-nodes surface downstream.
   #
   # The RESULT DOOR: a `key` that returns is a claim that its value is a node id, so a value that is
-  # never one is a malformed factor, refused by name OUTSIDE the `tryEval` (inside it the name would
-  # be swallowed into a misattributed not-a-node). The shape is gen-graph's `nodeKey`
+  # never one is a malformed factor, refused by name. The shape is gen-graph's `nodeKey`
   # (`lib/key.nix`): set, list, function and null are refused, every scalar is kept (which scalars
   # are node ids is a separate ruling, not this door's).
   resolveNode =
     f: entry:
-    let
-      k = tryEval (f.key entry);
-      v = k.value;
-    in
-    if !k.success then
+    if f.defaultKey && !(builtins.isAttrs entry && entry ? id_hash) then
       null
-    else if builtins.isAttrs v || builtins.isList v || builtins.isFunction v || v == null then
-      throw "gen-product: malformed-factor — dim '${f.dim}': `key` returned a ${builtins.typeOf v}, not a node id (a scalar)"
     else
       let
-        e = tryEval (f.entryOf v);
-        rt = tryEval (f.key e.value);
+        v = if f.defaultKey then entry.id_hash else f.key entry;
       in
-      if e.success && rt.success && rt.value == v then { entry = e.value; } else null;
+      if builtins.isAttrs v || builtins.isList v || builtins.isFunction v || v == null then
+        throw "gen-product: malformed-factor — dim '${f.dim}': `key` returned a ${builtins.typeOf v}, not a node id (a scalar)"
+      else
+        let
+          e = f.entryOf v;
+        in
+        if e == null then
+          null
+        else if f.defaultKey then
+          if builtins.isAttrs e && e ? id_hash && e.id_hash == v then { entry = e; } else null
+        else if f.key e == v then
+          { entry = e; }
+        else
+          null;
 
   notANode = f: entry: resolveNode f entry == null;
 
